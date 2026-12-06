@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Load Balancer — Live Demo</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <h1>Nginx Load Balancer <span class="muted">— Live Demo</span></h1>
+      </div>
+      <div class="legend">
+        <span><i class="dot dot--client"></i> Client</span>
+        <span><i class="dot dot--lb"></i> Nginx</span>
+        <span><i class="dot dot--app"></i> Backend</span>
+        <span><i class="dot dot--hit"></i> Active</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================== FLOW DIAGRAM ================== -->
+      <section class="card diagram-card">
+        <div class="card-head">
+          <h2>Request Flow</h2>
+          <p class="muted">
+            Click <b>Send Request</b> below — watch the packet travel through Nginx
+            to whichever backend it picks (round-robin by default).
+          </p>
+        </div>
+
+        <svg class="diagram" viewBox="0 0 900 380" preserveAspectRatio="xMidYMid meet">
+          <!-- Connection paths -->
+          <path id="path-lb"   class="link" d="M 170 190 L 380 190"></path>
+          <path id="path-app1" class="link" d="M 560 190 C 660 190, 660 80,  760 80"></path>
+          <path id="path-app2" class="link" d="M 560 190 L 760 190"></path>
+          <path id="path-app3" class="link" d="M 560 190 C 660 190, 660 300, 760 300"></path>
+
+          <!-- Client -->
+          <g class="node node--client" transform="translate(60, 150)">
+            <rect width="110" height="80" rx="14"></rect>
+            <text x="55" y="38" text-anchor="middle">Client</text>
+            <text x="55" y="58" text-anchor="middle" class="sub">browser</text>
+          </g>
+
+          <!-- Load balancer -->
+          <g id="node-lb" class="node node--lb" transform="translate(380, 130)">
+            <rect width="180" height="120" rx="16"></rect>
+            <text x="90" y="44" text-anchor="middle">Nginx LB</text>
+            <text x="90" y="68" text-anchor="middle" class="sub">:8080 → :80</text>
+            <text x="90" y="92" text-anchor="middle" class="sub small">round-robin</text>
+          </g>
+
+          <!-- App 1 -->
+          <g id="node-app1" class="node node--app" transform="translate(760, 40)">
+            <rect width="120" height="80" rx="14"></rect>
+            <text x="60" y="36" text-anchor="middle">app1</text>
+            <text x="60" y="56" text-anchor="middle" class="sub">NestJS :3000</text>
+          </g>
+
+          <!-- App 2 -->
+          <g id="node-app2" class="node node--app" transform="translate(760, 150)">
+            <rect width="120" height="80" rx="14"></rect>
+            <text x="60" y="36" text-anchor="middle">app2</text>
+            <text x="60" y="56" text-anchor="middle" class="sub">NestJS :3000</text>
+          </g>
+
+          <!-- App 3 -->
+          <g id="node-app3" class="node node--app" transform="translate(760, 260)">
+            <rect width="120" height="80" rx="14"></rect>
+            <text x="60" y="36" text-anchor="middle">app3</text>
+            <text x="60" y="56" text-anchor="middle" class="sub">NestJS :3000</text>
+          </g>
+
+          <!-- Animated packet -->
+          <circle id="packet" class="packet" r="7" cx="-20" cy="-20"></circle>
+        </svg>
+      </section>
+
+      <!-- ================== CONTROLS ================== -->
+      <section class="card">
+        <div class="controls">
+          <button id="btn-one" class="btn btn--primary">Send Request</button>
+          <button id="btn-ten" class="btn">Send 10</button>
+          <button id="btn-auto" class="btn">Start Auto</button>
+          <button id="btn-reset" class="btn btn--ghost">Reset</button>
+          <div class="last-result" id="last-result">
+            <span class="muted">No requests yet.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================== STATS + LOG ================== -->
+      <div class="grid">
+        <section class="card">
+          <div class="card-head">
+            <h2>Distribution</h2>
+            <p class="muted">How many requests each backend handled.</p>
+          </div>
+          <div id="stats" class="stats"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Request Log</h2>
+            <p class="muted">Most recent first — newest 20 requests.</p>
+          </div>
+          <div class="log-wrap">
+            <table class="log">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Time</th>
+                  <th>Server</th>
+                  <th>PID</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="log-body">
+                <tr class="empty">
+                  <td colspan="5">Send a request to see the log fill up…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================== HOW IT WORKS ================== -->
+      <section class="card explain">
+        <div class="card-head">
+          <h2>How it works</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-no">1</span>
+            <div>
+              <b>Browser</b> sends <code>GET /api/info</code> to
+              <code>http://localhost:8080</code>.
+            </div>
+          </li>
+          <li>
+            <span class="step-no">2</span>
+            <div>
+              <b>Nginx</b> receives it on port <code>80</code> and matches the
+              <code>location /api/</code> block.
+            </div>
+          </li>
+          <li>
+            <span class="step-no">3</span>
+            <div>
+              Nginx picks one upstream from the <code>backend</code> pool
+              (<code>app1 / app2 / app3</code>) using <b>round-robin</b>, then
+              calls <code>proxy_pass</code>.
+            </div>
+          </li>
+          <li>
+            <span class="step-no">4</span>
+            <div>
+              The chosen <b>NestJS container</b> handles the request and replies
+              with its hostname &amp; PID.
+            </div>
+          </li>
+          <li>
+            <span class="step-no">5</span>
+            <div>
+              Nginx forwards the response back to the browser, adding an
+              <code>X-Upstream</code> header so you can see which server answered.
+            </div>
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <span class="muted">
+        Tip: stop a backend with
+        <code>docker stop app2</code> — Nginx will skip it after a few failed
+        attempts (passive health check).
+      </span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
